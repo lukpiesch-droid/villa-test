@@ -124,7 +124,8 @@ function saveIdentity(x){localStorage.setItem('villaTestWebIdentity',JSON.string
 async function post(path,data){let body=new URLSearchParams(data);let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body,cache:'no-store'});let j={};try{j=await r.json()}catch(e){};j._http=r.status;return j}
 
 let lastStatus=null;
-let fernZustand={broker:'aus',gateway:null,villa:null};
+let fernZustand={broker:'aus',gateway:null,villa:null,funkGw:0,funkVilla:0};
+function funkText(){const g=fernZustand.funkGw,v=fernZustand.funkVilla;if(!g&&!v)return 'FUNK OK';const w=Math.min(g||0,v||0)||g||v;const q=w>=-67?'gut':w>=-80?'mittel':'schwach';return 'FUNK '+(g||'?')+' / '+(v||'?')+' dBm · '+q}
 let lastAutoClose={on:false,sec:300,known:false};
 function fmtDauer(sec){sec=Number(sec)||0;const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;return [h?h+' h':'',m?m+' min':'',(x||(!h&&!m))?x+' s':''].filter(Boolean).join(' ')}
 function roleText(){return role==='admin'?'Admin':role==='guest'?'Gast':''}
@@ -163,7 +164,7 @@ function paintEspCard(id){
   setText('#espDot'+key,'●');
   setText('#espRssi'+key,wert===true?'online':wert===false?'offline':'–');
   {const re=$('#espRssi'+key);if(re)re.style.color=wert===true?'var(--green)':wert===false?'#ff6b78':''}
-  setText('#espRoute'+key,id===1?(fernZustand.broker==='verbunden'?'INTERNET':'BROKER '+fernZustand.broker.toUpperCase()):(wert===true?'FUNK OK':'FUNK ?'));
+  setText('#espRoute'+key,id===1?(fernZustand.broker==='verbunden'?'INTERNET':'BROKER '+fernZustand.broker.toUpperCase()):(wert===true?funkText():'FUNK ?'));
 }
 function updateGateAvailability(){
   $$('.gate').forEach(btn=>{
@@ -350,7 +351,7 @@ function fernVerbinden(){
   const nurAktuell=fn=>(...a)=>{if(client===fernClient)fn(...a)};
   client.on('connect',nurAktuell(()=>{
     const b=fern.basis;
-    client.subscribe([b+'/ergebnis',b+'/gateway',b+'/aktor'],{qos:0});
+    client.subscribe([b+'/ergebnis',b+'/gateway',b+'/aktor',b+'/funk'],{qos:0});
     fernStatusSetzen('verbunden');
     setTimeout(pollStatus,300);
   }));
@@ -361,6 +362,7 @@ function fernVerbinden(){
     const b=fern.basis,text=new TextDecoder().decode(daten);
     if(thema===b+'/gateway'){fernZustand.gateway=text.trim()==='online';renderStatus(lastStatus);return}
     if(thema===b+'/aktor'){fernZustand.villa=text.trim()==='online';renderStatus(lastStatus);return}
+    if(thema===b+'/funk'){const g=/gw=(-?\d+)/.exec(text),v=/villa=(-?\d+)/.exec(text);fernZustand.funkGw=g?Number(g[1]):0;fernZustand.funkVilla=v?Number(v[1]):0;renderStatus(lastStatus);return}
     if(thema!==b+'/ergebnis')return;
     const nl=text.indexOf('\n');if(nl<0)return;
     const kopf=text.slice(0,nl).split('|'),koerper=text.slice(nl+1);
