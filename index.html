@@ -350,7 +350,7 @@ function direktHinweis(broker){
     if(!d){d=document.createElement('div');d.id='direktBanner';
       d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:70;background:#0f2236;border:1px solid #2b5a86;border-radius:16px;padding:14px 14px 12px;box-shadow:0 8px 30px #0008;color:#e8f1fb;font-size:14px;line-height:1.4';
       d.innerHTML='<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><b>Fernzugriff gerade nicht möglich.</b><br>Bist du im WLAN „Villa Test“? Dann direkt mit dem Tor verbinden:</div><button id="direktX" aria-label="Schließen" style="background:none;border:0;color:#9fb6cc;font-size:22px;line-height:1;padding:0 2px">×</button></div>'+
-      '<a href="http://192.168.4.1/" id="direktLink" style="display:block;margin-top:10px;text-align:center;background:#2f80ed;color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:12px">Direkt mit Villa Test verbinden</a>';
+      '<a href="'+lokalerLink()+'" id="direktLink" style="display:block;margin-top:10px;text-align:center;background:#2f80ed;color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:12px">Direkt mit Villa Test verbinden</a>';
       document.body.appendChild(d);d.querySelector('#direktX').onclick=()=>{direktZu=true;d.style.display='none'}}
     d.style.display='block'};
   if(broker==='Bibliothek fehlt'){if(direktTimer)clearTimeout(direktTimer);zeigen();return}
@@ -521,6 +521,24 @@ $$('[data-close]').forEach(b=>b.onclick=()=>$('#'+b.dataset.close).classList.add
 fernAusLink();
 fern=fernLaden();
 if(!fern)fernFormular(true,false);else fernVerbinden();
+// ---------- Offline-Weiche: ohne Internet automatisch direkt zur Villa ----------
+function lokalerLink(){const id=identity();let u='http://192.168.4.1/';
+  if(id&&id.deviceId&&id.secret)u+='#id='+textZuB64url(JSON.stringify({deviceId:id.deviceId,secret:id.secret,name:id.name||''}));
+  return u}
+function onlinePruefen(ms){return new Promise(res=>{const c=new AbortController(),t=setTimeout(()=>{c.abort();res(false)},ms);
+  fernOrigFetch(location.pathname+'manifest.webmanifest?ping='+Date.now(),{cache:'no-store',signal:c.signal}).then(r=>{clearTimeout(t);res(!!r.ok)}).catch(()=>{clearTimeout(t);res(false)})})}
+async function offlineWeiche(){
+  if(await onlinePruefen(3500))return;
+  if(fernZustand.broker==='verbunden')return;
+  let n=3,abgebrochen=false;const d=document.createElement('div');d.className='modal';d.style.alignItems='center';
+  d.innerHTML='<div class="modalCard" style="padding:20px;text-align:center"><h2 style="margin:0 0 8px">Kein Internet</h2><p style="margin:0 0 14px;line-height:1.45">Wechsle direkt zur Villa Test (WLAN „Villa Test“) in <b id="owN">3</b> s …</p><button class="loginBtn" id="owJetzt" style="width:100%">Jetzt direkt verbinden</button><button class="secondaryBtn" id="owAb" style="width:100%;margin-top:10px">Abbrechen</button></div>';
+  document.body.appendChild(d);
+  const los=()=>{if(!abgebrochen)location.href=lokalerLink()};
+  d.querySelector('#owJetzt').onclick=los;d.querySelector('#owAb').onclick=()=>{abgebrochen=true;d.remove()};
+  const iv=setInterval(()=>{n--;const e=d.querySelector('#owN');if(e)e.textContent=String(Math.max(n,0));if(n<=0){clearInterval(iv);los()}},1000);
+}
+setTimeout(offlineWeiche,300);
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 fernPoll=setInterval(()=>{if(!document.hidden&&fernClient&&fernClient.connected)pollStatus()},FERN_STATUS_MS);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(fernClient&&!fernClient.connected)fernClient.reconnect();else pollStatus()}});
 
