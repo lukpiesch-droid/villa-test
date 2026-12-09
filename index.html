@@ -340,7 +340,22 @@ function fernAusLink(){
 }
 
 // ---------- Verbindung ----------
-function fernStatusSetzen(broker){fernZustand.broker=broker;renderStatus(lastStatus);setText('#fernSub',broker==='verbunden'?'Verbunden mit '+(fern?fern.host:''):'Broker: '+broker)}
+function fernStatusSetzen(broker){fernZustand.broker=broker;renderStatus(lastStatus);setText('#fernSub',broker==='verbunden'?'Verbunden mit '+(fern?fern.host:''):'Broker: '+broker);direktHinweis(broker)}
+let direktTimer=null,direktZu=false;
+function direktHinweis(broker){
+  let d=document.getElementById('direktBanner');
+  if(broker==='verbunden'){if(direktTimer){clearTimeout(direktTimer);direktTimer=null}if(d)d.style.display='none';direktZu=false;return}
+  if(direktZu||broker==='nicht eingerichtet'||broker==='Login falsch')return;
+  const zeigen=()=>{direktTimer=null;if(fernZustand.broker==='verbunden'||direktZu)return;
+    if(!d){d=document.createElement('div');d.id='direktBanner';
+      d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:70;background:#0f2236;border:1px solid #2b5a86;border-radius:16px;padding:14px 14px 12px;box-shadow:0 8px 30px #0008;color:#e8f1fb;font-size:14px;line-height:1.4';
+      d.innerHTML='<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><b>Fernzugriff gerade nicht möglich.</b><br>Bist du im WLAN „Villa Test“? Dann direkt mit dem Tor verbinden:</div><button id="direktX" aria-label="Schließen" style="background:none;border:0;color:#9fb6cc;font-size:22px;line-height:1;padding:0 2px">×</button></div>'+
+      '<a href="http://192.168.4.1/" id="direktLink" style="display:block;margin-top:10px;text-align:center;background:#2f80ed;color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:12px">Direkt mit Villa Test verbinden</a>';
+      document.body.appendChild(d);d.querySelector('#direktX').onclick=()=>{direktZu=true;d.style.display='none'}}
+    d.style.display='block'};
+  if(broker==='Bibliothek fehlt'){if(direktTimer)clearTimeout(direktTimer);zeigen();return}
+  if(!direktTimer&&!(d&&d.style.display==='block'))direktTimer=setTimeout(zeigen,8000);
+}
 function fernVerbinden(){
   if(fernClient){try{fernClient.end(true)}catch(e){}fernClient=null}
   if(!fern||typeof mqtt==='undefined'){fernStatusSetzen(typeof mqtt==='undefined'?'Bibliothek fehlt':'nicht eingerichtet');return}
